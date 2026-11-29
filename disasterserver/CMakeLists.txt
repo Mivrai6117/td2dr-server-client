@@ -157,6 +157,8 @@ else()
 				PKG_SEARCH_MODULE(SDL2 REQUIRED sdl2)
 				PKG_SEARCH_MODULE(SDL2IMAGE REQUIRED SDL2_image>=2.0.0)
 				include_directories(${SDL2_INCLUDE_DIRS} ${SDL2IMAGE_INCLUDE_DIRS})
+				link_directories(${SDL2_LIBRARY_DIRS} ${SDL2IMAGE_LIBRARY_DIRS})
+				list(REMOVE_ITEM SDL2_LIBRARIES SDL2main)
 
 				add_executable(DisasterServer
 					${SOURCES}
