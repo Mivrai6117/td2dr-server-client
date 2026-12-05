@@ -1,0 +1,612 @@
+diff --git a/disasterserver/Config.c b/disasterserver/Config.c
+index b7b0dd4..8d05688 100644
+--- a/disasterserver/Config.c
++++ b/disasterserver/Config.c
+@@ -20,7 +20,7 @@ SERVER_API Config g_config =
+ 	.port = 8606,
+ 	.server_count = 1,
+ 
+-#ifdef SYS_ANDROID
++#if defined(SYS_ANDROID) || defined(SYS_IOS)
+ 	.ping_limit = UINT16_MAX,
+ #else
+ 	.ping_limit = 250,
+diff --git a/disasterserver/IOS.c b/disasterserver/IOS.c
+new file mode 100644
+index 0000000..9503e24
+--- /dev/null
++++ b/disasterserver/IOS.c
+@@ -0,0 +1,40 @@
++#ifdef SYS_IOS
++#include <Lib.h>
++#include <Config.h>
++#include <Log.h>
++#include <io/Threads.h>
++#include <stdio.h>
++#include <string.h>
++
++char g_path_config[1024];
++char g_path_bans[1024];
++char g_path_ops[1024];
++char g_path_timeouts[1024];
++
++static bool started = false;
++
++// Starts the server inside the game app. `dir` is a writable folder
++// (the app's Application Support folder); Config.json, Bans.json and so on live there.
++// Safe to call more than once: later calls just report that it is running.
++SERVER_API bool disaster_ios_start(const char* dir)
++{
++	if (started)
++		return true;
++
++	if (dir == NULL || dir[0] == '\0')
++		return false;
++
++	snprintf(g_path_config,   sizeof(g_path_config),   "%s/Config.json",    dir);
++	snprintf(g_path_bans,     sizeof(g_path_bans),     "%s/Bans.json",      dir);
++	snprintf(g_path_ops,      sizeof(g_path_ops),      "%s/Operators.json", dir);
++	snprintf(g_path_timeouts, sizeof(g_path_timeouts), "%s/Timeouts.json",  dir);
++
++	if (!disaster_init())
++		return false;
++
++	Thread th;
++	ThreadSpawn(th, disaster_run, NULL);
++	started = true;
++	return true;
++}
++#endif
+diff --git a/disasterserver/Log.c b/disasterserver/Log.c
+index 17a9e60..80f01cc 100644
+--- a/disasterserver/Log.c
++++ b/disasterserver/Log.c
+@@ -90,10 +90,12 @@ bool log_init(void)
+ 	}
+ 
+ 	// write to file when done
++#ifndef SYS_IOS // inside the game app these belong to the app, not the server
+ 	signal(SIGINT, log_interr);
+ 	signal(SIGTERM, log_term);
+ 	signal(SIGABRT, log_abrt);
+ 	signal(SIGSEGV, log_segv);
++#endif
+ #if defined(__unix) || defined(__unix__) || defined(__APPLE__)
+ 	signal(SIGPIPE, SIG_IGN);
+ #endif
+diff --git a/include/Config.h b/include/Config.h
+index 4f20a94..7d19371 100644
+--- a/include/Config.h
++++ b/include/Config.h
+@@ -8,7 +8,17 @@
+ #include <stdint.h>
+ #include <stdbool.h>
+ 
+-#ifndef SYS_ANDROID
++#if defined(SYS_IOS)
++	// The app sandbox path is only known at runtime, see disaster_ios_start()
++	extern char g_path_config[1024];
++	extern char g_path_bans[1024];
++	extern char g_path_ops[1024];
++	extern char g_path_timeouts[1024];
++	#define CONFIG_FILE g_path_config
++	#define BANS_FILE g_path_bans
++	#define OPERATORS_FILE g_path_ops
++	#define TIMEOUTS_FILE g_path_timeouts
++#elif !defined(SYS_ANDROID)
+ 	#define CONFIG_FILE "Config.json"
+ 	#define BANS_FILE "Bans.json"
+ 	#define OPERATORS_FILE "Operators.json"
+diff --git a/include/entities/TailsDoll.h b/include/entities/TailsDoll.h
+index 3af25ce..a26ec4e 100644
+--- a/include/entities/TailsDoll.h
++++ b/include/entities/TailsDoll.h
+@@ -1,5 +1,5 @@
+-#ifndef TPROJECTILE_H
+-#define TPROJECTILE_H
++#ifndef TAILSDOLL_H
++#define TAILSDOLL_H
+ #include "../States.h"
+ 
+ bool tdoll_init(Server* server, Entity* entity);
+diff --git a/tools/ios_symbols.txt b/tools/ios_symbols.txt
+new file mode 100644
+index 0000000..773808e
+--- /dev/null
++++ b/tools/ios_symbols.txt
+@@ -0,0 +1,374 @@
++SHAMES_1
++SHAMES_2
++acid_tick
++act9_init
++act9wall_init
++act9wall_tick
++allocate_server
++auth_create_ticket
++auth_verify_ticket
++ban_add
++ban_check
++ban_revoke
++bring_init
++bring_uninit
++cJSON_AddArrayToObject
++cJSON_AddBoolToObject
++cJSON_AddFalseToObject
++cJSON_AddItemReferenceToArray
++cJSON_AddItemReferenceToObject
++cJSON_AddItemToArray
++cJSON_AddItemToObject
++cJSON_AddItemToObjectCS
++cJSON_AddNullToObject
++cJSON_AddNumberToObject
++cJSON_AddObjectToObject
++cJSON_AddRawToObject
++cJSON_AddStringToObject
++cJSON_AddTrueToObject
++cJSON_Compare
++cJSON_CreateArray
++cJSON_CreateArrayReference
++cJSON_CreateBool
++cJSON_CreateDoubleArray
++cJSON_CreateFalse
++cJSON_CreateFloatArray
++cJSON_CreateIntArray
++cJSON_CreateNull
++cJSON_CreateNumber
++cJSON_CreateObject
++cJSON_CreateObjectReference
++cJSON_CreateRaw
++cJSON_CreateString
++cJSON_CreateStringArray
++cJSON_CreateStringReference
++cJSON_CreateTrue
++cJSON_Delete
++cJSON_DeleteItemFromArray
++cJSON_DeleteItemFromObject
++cJSON_DeleteItemFromObjectCaseSensitive
++cJSON_DetachItemFromArray
++cJSON_DetachItemFromObject
++cJSON_DetachItemFromObjectCaseSensitive
++cJSON_DetachItemViaPointer
++cJSON_Duplicate
++cJSON_GetArrayItem
++cJSON_GetArraySize
++cJSON_GetErrorPtr
++cJSON_GetNumberValue
++cJSON_GetObjectItem
++cJSON_GetObjectItemCaseSensitive
++cJSON_GetStringValue
++cJSON_HasObjectItem
++cJSON_InitHooks
++cJSON_InsertItemInArray
++cJSON_IsArray
++cJSON_IsBool
++cJSON_IsFalse
++cJSON_IsInvalid
++cJSON_IsNull
++cJSON_IsNumber
++cJSON_IsObject
++cJSON_IsRaw
++cJSON_IsString
++cJSON_IsTrue
++cJSON_Minify
++cJSON_Parse
++cJSON_ParseWithLength
++cJSON_ParseWithLengthOpts
++cJSON_ParseWithOpts
++cJSON_Print
++cJSON_PrintBuffered
++cJSON_PrintPreallocated
++cJSON_PrintUnformatted
++cJSON_ReplaceItemInArray
++cJSON_ReplaceItemInObject
++cJSON_ReplaceItemInObjectCaseSensitive
++cJSON_ReplaceItemViaPointer
++cJSON_SetNumberHelper
++cJSON_SetValuestring
++cJSON_Version
++cJSON_free
++cJSON_malloc
++charselect_check_state
++charselect_choose_exe
++charselect_init
++charselect_state_handle
++charselect_state_join
++charselect_state_left
++charselect_state_tick
++collection_init
++collection_save
++compare
++compare2
++config_init
++config_save
++cring_init
++cring_uninit
++disaster_count
++disaster_game_map
++disaster_game_time
++disaster_game_time_sec
++disaster_get
++disaster_init
++disaster_run
++disaster_server_ban
++disaster_server_lock
++disaster_server_op
++disaster_server_peer
++disaster_server_peer_count
++disaster_server_peer_disconnect
++disaster_server_peer_ingame
++disaster_server_state
++disaster_server_timeout
++disaster_server_unlock
++disaster_shutdown
++dot_init
++dt_init
++dt_tcpmsg
++dtball_tick
++dtst_activate
++dtst_init
++dtst_tick
++dummy_activate
++dummy_tick
++dylist_create
++dylist_free
++dylist_push
++dylist_remove
++eggtrack_init
++eggtrack_uninit
++exclone_init
++exclone_uninit
++freq
++ft_init
++ft_tcpmsg
++g_banMut
++g_bans
++g_config
++g_mapList
++g_mapZone
++g_mapZoneSize
++g_opMut
++g_ops
++g_path_bans
++g_path_config
++g_path_ops
++g_path_timeouts
++g_threadName
++g_timeoutMut
++g_timeouts
++game_bigring
++game_checkstart
++game_demonize
++game_despawn
++game_end
++game_entity_tick
++game_find
++game_init
++game_player_tick
++game_spawn
++game_state_check
++game_state_handletcp
++game_state_join
++game_state_left
++game_state_tick
++game_uninit
++hd_init
++hd_tcpmsg
++hddoor_tick
++hddoor_toggle
++hill_init
++hook
++hs2_init
++ice_activate
++ice_tick
++init
++ip_addr_list
++ip_addr_mut
++kaf_init
++kaf_tcpmsg
++kafbox_activate
++kafbox_init
++kafbox_tick
++latern_tick
++lava_tick
++lc_init
++lc_tcpmsg
++lcchain_tick
++lceye_tick
++lceye_update
++lerp
++lobby_check_countdown
++lobby_check_vote
++lobby_init
++lobby_send_countdown
++lobby_state_handle
++lobby_state_join
++lobby_state_left
++lobby_state_tick
++logFile
++log_abrt
++log_fmt
++log_hook
++log_init
++log_interr
++log_segv
++log_term
++log_uninit
++maj_init
++map_init
++map_left
++map_ring
++map_tcpmsg
++map_tick
++map_time
++mapvote_check_state
++mapvote_init
++mapvote_state_handle
++mapvote_state_join
++mapvote_state_left
++mapvote_state_tick
++mass_tick
++mj_init
++mjew_tick
++mlava_tick
++nap_init
++nap_tcpmsg
++np_init
++npctrl_tick
++op_add
++op_check
++op_revoke
++packet_from
++packet_new
++packet_read16
++packet_read32
++packet_read64
++packet_read8
++packet_readdouble
++packet_readfloat
++packet_readstr
++packet_seek
++packet_send
++packet_send_id
++packet_write16
++packet_write32
++packet_write64
++packet_write8
++packet_writedouble
++packet_writefloat
++packet_writestr
++palette_player_validate
++palette_within_epsilon
++palettes_custom
++palettes_from
++palettes_to
++peer_identity
++peer_identity_process
++peer_msg
++pf_init
++pf_tcpmsg
++pflift_activate
++pflift_init
++pflift_tick
++player_add_error
++player_check_zone
++results_init
++results_send
++results_state_handle
++results_state_tick
++results_uninit
++ring_init
++ring_uninit
++rmz_checkstate
++rmz_init
++rmz_left
++rmz_spawnshards
++rmz_tcpmsg
++rmz_tick
++room_act9
++room_angelisland
++room_dartower
++room_deserttown
++room_dotdotdot
++room_fartzone
++room_greenhill
++room_haundream
++room_hideandseek2
++room_kindandfair
++room_limpcity
++room_majongforest
++room_marijuna
++room_nastyparadise
++room_notperfect
++room_pricelessfreedom
++room_ravinemist
++room_torturecave
++room_volcanovalley
++room_weedzone
++room_youcantrun
++running
++server_broadcast
++server_broadcast_ex
++server_broadcast_msg
++server_cmd_handle
++server_cmd_parse
++server_disconnect
++server_disconnect_id
++server_find_peer
++server_ingame
++server_msg_handle
++server_send_msg
++server_state_handle
++server_state_joined
++server_state_left
++server_total
++server_worker
++servers
++shard_init
++shuffle
++sign
++slug_face
++slug_init
++slug_tick
++slug_uninit
++slugspawn_tick
++snowball_activate
++snowball_init
++snowball_tick
++spike_tick
++spots
++string_length
++string_lower
++string_new
++tc_init
++tdoll_find_spot
++tdoll_find_target
++tdoll_init
++tdoll_is_vaild_target
++tdoll_tick
++thunder_tick
++time_end
++time_start
++timeout_check
++timeout_revoke
++timeout_set
++tproj_init
++tproj_tick
++tproj_uninit
++utf8_get
++utf8_strlen
++utf8_tolower
++vector2_dir
++vector2_dist
++vote_add
++vote_check
++vote_init
++vote_tick
++vv_init
++vv_tcpmsg
++wd_init
++write_default
++ycr_init
++ycrctrl_tick
+diff --git a/tools/make_ios_source.py b/tools/make_ios_source.py
+new file mode 100644
+index 0000000..942aa5a
+--- /dev/null
++++ b/tools/make_ios_source.py
+@@ -0,0 +1,115 @@
++#!/usr/bin/env python3
++"""
++Builds ONE self-contained C file of the server for the GameMaker iOS extension.
++
++    python3 tools/make_ios_source.py <extension iOSSource folder>
++
++Writes <folder>/disasterserver_unity.m (plain C; GameMaker only compiles .m/.mm from iOSSource). ENet is NOT included: the file expects
++"enet_unity.h" (from the disnet_ios extension) to sit next to it, so both extensions
++share the same ENet code instead of defining it twice.
++"""
++import os, re, sys
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++INC = os.path.join(ROOT, "include")
++SRC = os.path.join(ROOT, "disasterserver")
++SYMBOLS = os.path.join(ROOT, "tools", "ios_symbols.txt")
++PREFIX = "ds_"
++SKIP_FILES = {"Main.c", "Android.c"}       # entry points for other platforms
++SKIP_DIRS = {"ui"}                         # SDL window, not needed in the app
++
++INCLUDE_RE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]')
++COND_OPEN = re.compile(r'^\s*#\s*if')
++COND_CLOSE = re.compile(r'^\s*#\s*endif')
++
++def sources():
++    out = []
++    for dp, dn, fn in os.walk(SRC):
++        dn[:] = sorted(d for d in dn if d not in SKIP_DIRS)
++        for f in sorted(fn):
++            if f.endswith(".c") and not (dp == SRC and f in SKIP_FILES):
++                out.append(os.path.join(dp, f))
++    return sorted(out)
++
++def resolve(name, cur_dir, quoted):
++    cands = []
++    if quoted:
++        cands.append(os.path.join(cur_dir, name))
++    cands.append(os.path.join(INC, name))
++    for c in cands:
++        c = os.path.normpath(c)
++        if os.path.isfile(c) and os.path.commonpath([c, ROOT]) == ROOT:
++            return c
++    return None
++
++seen = set()
++enet_emitted = False
++out = []
++
++def has_include_guard(lines):
++    code = [l for l in lines if l.strip() and not l.strip().startswith("//")][:2]
++    if len(code) < 2:
++        return False
++    a = re.match(r"\s*#\s*ifndef\s+(\w+)", code[0])
++    b = re.match(r"\s*#\s*define\s+(\w+)", code[1])
++    return bool(a and b and a.group(1) == b.group(1))
++
++def process(path, in_cond):
++    """Append `path` to the output, expanding project headers in place."""
++    global enet_emitted
++    rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
++    out.append(f"\n/* ===== {rel} ===== */\n")
++    out.append(f'#line 1 "{rel}"\n')   # keeps __FILE__/__LINE__ (and the log) pointing at the real source
++
++    with open(path, encoding="utf-8-sig", errors="replace") as f:   # utf-8-sig drops BOMs
++        lines = f.readlines()
++
++    # An include guard is not a real condition, so it must not stop de-duplication.
++    depth = -1 if path.endswith(".h") and has_include_guard(lines) else 0
++
++    for lineno, line in enumerate(lines, 1):
++        m = INCLUDE_RE.match(line)
++        if m:
++            quoted, name = m.group(1) == '"', m.group(2)
++            if name.startswith("enet/") or name == "enet.h":
++                if not enet_emitted:
++                    out.append('#include "enet_unity.h"\n')
++                    enet_emitted = True
++                continue
++            target = resolve(name, os.path.dirname(path), quoted)
++            if target and target.endswith(".h"):
++                cond = in_cond or depth > 0
++                if not cond and target in seen:
++                    continue
++                if not cond:
++                    seen.add(target)
++                process(target, cond)
++                out.append(f'#line {lineno + 1} "{rel}"\n')
++                continue
++        if COND_OPEN.match(line):
++            depth += 1
++        elif COND_CLOSE.match(line):
++            depth -= 1
++        out.append(line if line.endswith("\n") else line + "\n")
++
++def main():
++    if len(sys.argv) != 2:
++        sys.exit(__doc__)
++    dest = sys.argv[1]
++    os.makedirs(dest, exist_ok=True)
++    out.append("/* Generated by tools/make_ios_source.py - do not edit, regenerate instead. */\n")
++    out.append("#ifndef SYS_IOS\n#define SYS_IOS 1\n#endif\n")
++    # Every global of the server gets a private name, so it can never collide with another
++    # library in the app (the server is compiled into the app, not into its own library).
++    if os.path.isfile(SYMBOLS):
++        names = [l.strip() for l in open(SYMBOLS) if l.strip() and l.strip() != "disaster_ios_start"]
++        out.append("/* private names for the server's globals (tools/ios_symbols.txt) */\n")
++        out.extend(f"#define {n} {PREFIX}{n}\n" for n in names)
++    for s in sources():
++        process(s, False)
++    target = os.path.join(dest, "disasterserver_unity.m")
++    with open(target, "w", encoding="utf-8") as f:
++        f.write("".join(out))
++    print(f"wrote {target} ({os.path.getsize(target)//1024} KB, {len(sources())} source files)")
++
++main()
